@@ -605,6 +605,14 @@
 :where(html[data-theme="dark"]) .pt-net.minus{color:var(--pay);}
 :where(html[data-theme="dark"]) .pt-net.zero{color:#9d99ad;}
 :where(html[data-theme="dark"]) .pt-note{border-top:1px dashed #403d4a;color:#b8b4c6;}
+:where(html[data-theme="dark"]) .pt-hint{color:#9d99ad;}
+:where(html[data-theme="dark"]) .pt-row[role=button]:active{background:rgb(var(--p-rgb) / .06);}
+:where(html[data-theme="dark"]) .pt-yen{background:rgb(var(--p-rgb) / .06);}
+:where(html[data-theme="dark"]) .pt-yen .pt-head{border-bottom-color:rgb(var(--p-rgb) / .15);}
+:where(html[data-theme="dark"]) .pt-yen .pt-note{border-top-color:rgb(var(--p-rgb) / .2);}
+:where(html[data-theme="dark"]) .mb-item{border-bottom:1px solid #2f2c38;}
+:where(html[data-theme="dark"]) .mb-item:last-of-type{border-bottom:none;}
+:where(html[data-theme="dark"]) .mb-yen{color:#9d99ad;}
 :where(html[data-theme="dark"]) .pt-send>span{color:#9d99ad;}
 :where(html[data-theme="dark"]) .pt-send button{border:1.5px solid #36333f;background:#1e1c24;color:var(--text);}
 :where(html[data-theme="dark"]) .presettle-btn{border:1.5px solid #33303c !important;background:#25232c !important;color:var(--text) !important;}

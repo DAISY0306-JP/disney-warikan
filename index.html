@@ -13,8 +13,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@700;800&display=swap" rel="stylesheet">
 
-<link rel="stylesheet" href="style.css?v=c23fdc31">
-<link rel="stylesheet" href="dark.css?v=62dd36e7">
+<link rel="stylesheet" href="style.css?v=84e60c3a">
+<link rel="stylesheet" href="dark.css?v=393a6628">
 <meta name="theme-color" content="#ffffff">
 <script>
 // 表示（自動・ライト・ダーク）を、画面が出る前に決める
@@ -211,11 +211,11 @@
     </div>
   </div>
 
-  <!-- 個人別まとめ -->
+  <!-- 1人ずつの金額 -->
 
   <div class="card">
     <div class="card-header" onclick="toggleCard('cardPersonal',this)" id="sec-personal">
-      <h2><span class="hd-ic"><svg viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 9h6M9 13h6M9 17h3"/></svg></span>くわしい内訳</h2>
+      <h2><span class="hd-ic"><svg viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 9h6M9 13h6M9 17h3"/></svg></span>1人ずつの金額</h2>
       <span class="card-chevron open">▶</span>
     </div>
     <div class="card-body" id="cardPersonal">
@@ -383,6 +383,14 @@
     <button class="icon-pick-cancel" id="preSheetBack" onclick="closePreSheet()">閉じる</button>
   </div>
 </div>
+<div class="sheet-overlay" id="memberSheet" onclick="if(event.target===this)closeMemberSheet()">
+  <div class="sheet rv-sheet">
+    <div class="sheet-grip"></div>
+    <div class="sheet-title mb-title" id="memberSheetTitle"></div>
+    <div id="memberSheetBody"></div>
+    <button class="icon-pick-cancel" onclick="closeMemberSheet()">閉じる</button>
+  </div>
+</div>
 <div class="sheet-overlay" id="reviewSheet" onclick="if(event.target===this)closeReview()">
   <div class="sheet rv-sheet">
     <div class="sheet-grip"></div>
@@ -511,6 +519,6 @@
   <button class="tab-btn" data-tab="settings" onclick="showTab('settings')"><span class="ic"><svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg></span><span>設定</span></button>
 </nav>
 
-<script src="app.js?v=9ef37105"></script>
+<script src="app.js?v=05fda2e3"></script>
 
 </body></html>
