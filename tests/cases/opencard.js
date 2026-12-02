@@ -1,4 +1,4 @@
-// くわしい内訳：最初から開いている・閉じたことを覚える・開いたら中身が見える位置までスクロールする
+// 1人ずつの金額：最初から開いている・閉じたことを覚える・開いたら中身が見える位置までスクロールする
 const {launch}=require('../lib');
 (async()=>{const b=await launch();
 const p=await b.newPage({ignoreHTTPSErrors:true,viewport:{width:390,height:844},isMobile:true,hasTouch:true});

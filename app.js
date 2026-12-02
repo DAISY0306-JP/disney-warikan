@@ -2808,7 +2808,18 @@ function personalCurrencies(){
   const set=new Set([...(expenses||[]).map(e=>normCurrency(e.currency)),...(wallet.ins||[]).map(x=>x.currency)]);
   return CURRENCIES.filter(c=>set.has(c.code));
 }
-/* ===== くわしい内訳：誰がいくら立て替えて、いくら使ったか ===== */
+// 全通貨を円に換算した「立て替えた」「自分の分」（支払いは記録したときのレート、財布に入れたお金は今のレート）
+function memberYenTotals(){
+  const n=members.length,paid=Array(n).fill(0),share=Array(n).fill(0);
+  (expenses||[]).forEach(e=>{
+    const r=expRate(e);
+    if(!e.wallet&&e.paidBy<n)paid[e.paidBy]+=e.amount*r;
+    sharesOf(e).forEach(([i,v])=>{if(i<n)share[i]+=v*r;});
+  });
+  (wallet.ins||[]).forEach(x=>{if(x.by<n)paid[x.by]+=x.amount*yenPer(normCurrency(x.currency));});
+  return{paid,share};
+}
+/* ===== 1人ずつの金額：誰がいくら立て替えて、いくら使ったか ===== */
 function renderPersonalViews(){
   const wrap=document.getElementById('personalSummary');if(!wrap)return;
   const curs=personalCurrencies(),named=members.map((m,i)=>i).filter(i=>String(members[i]||'').trim());
@@ -2819,15 +2830,71 @@ function renderPersonalViews(){
     const {paid,share}=memberTotals(c.code);
     const rows=named.filter(i=>roundCur(c.code,paid[i])||roundCur(c.code,share[i])).map(i=>{
       const net=paid[i]-share[i],cls=roundCur(c.code,net)>0?'plus':roundCur(c.code,net)<0?'minus':'zero';
-      return`<div class="pt-row"><span class="pt-name">${avatar(i)}<b>${memberName(i)}</b></span><span>${fmtPlain(c.code,paid[i])}</span><span>${fmtPlain(c.code,share[i])}</span><span class="pt-net ${cls}">${signed(c.code,net)}</span></div>`;
+      return`<div class="pt-row" role="button" tabindex="0" onclick="openMemberSheet(${i})"><span class="pt-name">${avatar(i)}<b>${memberName(i)}</b></span><span>${fmtPlain(c.code,paid[i])}</span><span>${fmtPlain(c.code,share[i])}</span><span class="pt-net ${cls}">${signed(c.code,net)}</span></div>`;
     }).join('');
     if(!rows)return;
     const wb=wallet.on?walletBalance()[c.code]:undefined;
     const note=wb!=null?`<div class="pt-note">${avatar(walletIdx())}財布に入れたお金は「立て替えた」に含みます。財布の残り ${fmtPlain(c.code,wb)}</div>`:'';
     html+=`<div class="pt"><div class="pt-head"><span class="pt-cur">${c.label}</span><span>立て替えた</span><span>自分の分</span><span>差引</span></div>${rows}${note}</div>`;
   });
+  // 外貨があるときは、全部を円に換算した合計も出す（通貨ごとの表はそのまま）
+  if(curs.some(c=>c.code!=='JPY')){
+    const {paid,share}=memberYenTotals();
+    const rows=named.filter(i=>Math.round(paid[i])||Math.round(share[i])).map(i=>{
+      const net=paid[i]-share[i],r=Math.round(net),cls=r>0?'plus':r<0?'minus':'zero';
+      return`<div class="pt-row" role="button" tabindex="0" onclick="openMemberSheet(${i})"><span class="pt-name">${avatar(i)}<b>${memberName(i)}</b></span><span>${fmtPlain('JPY',paid[i])}</span><span>${fmtPlain('JPY',share[i])}</span><span class="pt-net ${cls}">${signed('JPY',net)}</span></div>`;
+    }).join('');
+    if(rows)html+=`<div class="pt pt-yen"><div class="pt-head"><span class="pt-cur">合計（円換算）</span><span>立て替えた</span><span>自分の分</span><span>差引</span></div>${rows}<div class="pt-note">外貨は記録したときのレートで円にしたおよその金額です。精算は上の通貨ごとの金額で行います</div></div>`;
+  }
+  html=`<p class="pt-hint">「自分の分」がその人の使った金額です。名前をタップすると、どの支払いでいくら使ったかが見られます</p>`+html;
   html+=`<div class="pt-send"><span>明細を送る</span><div>${named.map(i=>`<button type="button" onclick="sendMemberDetail(${i})">${avatar(i)}${memberName(i)}</button>`).join('')}</div></div>`;
   wrap.innerHTML=html;
+  renderMemberSheet();
+}
+/* ===== 1人の内訳（どの支払いでいくら使ったか） ===== */
+let _memSheetIdx=-1;
+function openMemberSheet(k){
+  if(!(k>=0&&k<members.length))return;
+  _memSheetIdx=k;renderMemberSheet();
+  document.getElementById('memberSheet').classList.add('active');
+}
+function closeMemberSheet(){_memSheetIdx=-1;document.getElementById('memberSheet').classList.remove('active');}
+function memberUsage(k){
+  const items=[],cat={};let yen=0;
+  (expenses||[]).forEach((e,idx)=>{
+    const s=sharesOf(e).find(([i])=>i===k);if(!s||!(s[1]>0))return;
+    const y=s[1]*expRate(e);yen+=y;
+    const c=e.category||'その他';cat[c]=(cat[c]||0)+y;
+    items.push({e,idx,v:s[1],y});
+  });
+  // 新しい日付が上。同じ日は後に記録したものが上
+  items.sort((a,b)=>String(b.e.date||'').localeCompare(String(a.e.date||''))||b.idx-a.idx);
+  return{items,yen,cats:Object.entries(cat).map(([c,y])=>({cat:c,yen:y})).sort((a,b)=>b.yen-a.yen)};
+}
+function renderMemberSheet(){
+  const k=_memSheetIdx,el=document.getElementById('memberSheetBody');
+  if(!el||k<0)return;
+  if(k>=members.length){closeMemberSheet();return;}
+  document.getElementById('memberSheetTitle').innerHTML=`${avatar(k)}${memberName(k)}さんの内訳`;
+  const u=memberUsage(k),foreign=u.items.some(x=>normCurrency(x.e.currency)!=='JPY');
+  if(!u.items.length){el.innerHTML='<p class="small" style="text-align:center;padding:16px 0;">まだ使った支払いがありません</p>';return;}
+  const paidYen=memberYenTotals().paid[k];
+  let h=`<div class="rv-hero"><div class="rv-total">${symSmall(fmtPlain('JPY',u.yen))}<small>使った金額${foreign?'（円換算）':''}</small></div>
+    <div class="rv-stats mb-stats"><div><small>支払いの数</small><b>${u.items.length}件</b></div><div><small>立て替えた${foreign?'（円換算）':''}</small><b>${symSmall(fmtPlain('JPY',paidYen))}</b></div></div></div>`;
+  if(u.cats.length>1){
+    h+='<div class="rv-sec">カテゴリ別</div>';
+    u.cats.forEach(c=>{const pct=u.yen>0?c.yen/u.yen*100:0;
+      h+=`<div class="rv-cat" style="${catStyle(c.cat)}"><span class="rv-cn">${catLabelHTML(c.cat)}</span><span class="rv-ca">${symSmall(fmtPlain('JPY',c.yen))}<small>${Math.round(pct)}%</small></span><div class="rv-bar"><i style="width:${Math.max(2,pct).toFixed(1)}%"></i></div></div>`;});
+  }
+  h+='<div class="rv-sec">支払いごと（自分の分）</div>';
+  u.items.forEach(({e,v,y})=>{
+    const c=normCurrency(e.currency),n=(e.participants||[]).length;
+    const who=e.wallet?'共有財布から':e.paidBy===k?'自分が支払い':`${memberName(e.paidBy)}が支払い`;
+    const day=shortDay(e.date);
+    h+=`<div class="mb-item"><span class="item-ic">${itemIconSvg(e.name,e.category)}</span><span class="pre-main"><b>${safe(e.name||'(無題)')}</b><small>${day?day+' · ':''}${who} · ${n>1?`全体 ${fmtPlain(c,e.amount)}`:'1人分'}</small></span><span class="pre-amt"><span>${symSmall(fmtPlain(c,v))}</span>${c!=='JPY'?`<small class="mb-yen">≈${fmtPlain('JPY',y)}</small>`:''}</span></div>`;
+  });
+  if(foreign)h+='<p class="rv-note">外貨は記録したときのレートで円に換算しています</p>';
+  el.innerHTML=h;
 }
 // その人の明細（今の精算のしかたに合わせる）
 function memberDetailText(k){
@@ -2839,6 +2906,10 @@ function memberDetailText(k){
     const net=roundCur(c.code,paid[k]-share[k]);
     lines.push(`[${c.label}] 立て替えた ${fmtPlain(c.code,paid[k])} / 自分の分 ${fmtPlain(c.code,share[k])} / 差引 ${net>0?'+':net<0?'−':''}${fmtPlain(c.code,Math.abs(net))}`);
   });
+  if(personalCurrencies().some(c=>c.code!=='JPY')){
+    const y=memberYenTotals();
+    lines.push(`[合計・円換算] 立て替えた ≈${fmtPlain('JPY',y.paid[k])} / 自分の分 ≈${fmtPlain('JPY',y.share[k])}`);
+  }
   const txs=getSettlementTx().filter(t=>t.from===k||t.to===k);
   lines.push('','【精算】');
   if(!txs.length)lines.push('  精算はありません');

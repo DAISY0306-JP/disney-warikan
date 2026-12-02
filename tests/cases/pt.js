@@ -12,8 +12,8 @@ const r=await p.evaluate(async()=>{const o=[];const ok=(n,c)=>o.push((c?'PASS ':
     {id:'c',name:'カフェ',amount:9000,currency:'KRW',category:'その他',date:'2026-10-08',paidBy:1,participants:[1,2],split:{m:'ratio',v:{1:2}}}]});
   localStorage.setItem('warikanMe_t1','みゆ');initAppViews();showTab('settle');
   const body=document.getElementById('cardPersonal');if(body.classList.contains('collapsed'))toggleCard('cardPersonal',body.previousElementSibling);
-  const tables=document.querySelectorAll('#personalSummary .pt');
-  ok('2 currency tables',tables.length===2);
+  const tables=document.querySelectorAll('#personalSummary .pt:not(.pt-yen)');
+  ok('2 currency tables + yen total',tables.length===2&&document.querySelectorAll('#personalSummary .pt-yen').length===1);
   const jp=[...tables[0].querySelectorAll('.pt-row')].map(r=>r.textContent.replace(/\s+/g,''));
   ok('jpy rows '+jp.join(' | '),jp[0].includes('¥181,410')&&jp[0].includes('¥60,470')&&jp[0].includes('+¥120,940')&&jp[1].includes('−¥60,470'));
   const kr=[...tables[1].querySelectorAll('.pt-row')].map(r=>r.textContent.replace(/\s+/g,''));
