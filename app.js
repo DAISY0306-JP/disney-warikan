@@ -3057,13 +3057,64 @@ function toggleCatGroup(id, headerEl){
 }
 
 /* ===== カード開閉 ===== */
+// 開閉を覚えておくカード（閉じたことだけを覚え、ふだんは開いておく）
+const REMEMBER_CARDS=['cardPersonal'];
 function toggleCard(bodyId, headerEl){
   const body=document.getElementById(bodyId);
   const chevron=headerEl.querySelector('.card-chevron');
   const isOpen=!body.classList.contains('collapsed');
   body.classList.toggle('collapsed', isOpen);
   if(chevron) chevron.classList.toggle('open', !isOpen);
+  if(REMEMBER_CARDS.includes(bodyId)){try{localStorage.setItem('warikanClosed_'+bodyId,isOpen?'1':'');}catch(e){}}
+  refreshScrollArea();
+  // 開いたら、中身が見えるところまでスクロールする（一番下のカードでも中身が隠れないように）
+  if(!isOpen)requestAnimationFrame(()=>revealCard(headerEl));
 }
+function restoreCardStates(){
+  REMEMBER_CARDS.forEach(id=>{
+    const body=document.getElementById(id);if(!body)return;
+    let closed=false;try{closed=localStorage.getItem('warikanClosed_'+id)==='1';}catch(e){}
+    body.classList.toggle('collapsed',closed);
+    const chev=body.previousElementSibling&&body.previousElementSibling.querySelector('.card-chevron');
+    if(chev)chev.classList.toggle('open',!closed);
+  });
+}
+function revealCard(headerEl){
+  const c=document.querySelector('.container'),card=headerEl.closest('.card');if(!c||!card)return;
+  const tab=document.getElementById('footerBar'),bottom=tab&&tab.offsetHeight?tab.getBoundingClientRect().top:innerHeight;
+  const r=card.getBoundingClientRect(),top=c.getBoundingClientRect().top;
+  if(r.bottom<=bottom-8)return; // もう全部見えている
+  // カードの下端を下のタブの上に合わせる。入りきらないときは見出しを上に出す
+  const delta=Math.min(r.bottom-(bottom-8),r.top-top-12);
+  if(delta>0)c.scrollTo({top:c.scrollTop+delta,behavior:'smooth'});
+}
+/* iPhone の Safari は、中身が増えてもスクロールできる長さを更新しないことがあり、
+ * 開いたカードの中身が下のタブの下に隠れて、引っ張っても跳ね返されていた。
+ * 中身の高さが変わったら、スクロールの範囲を計算し直させる。 */
+let _scrollH=0;
+function refreshScrollArea(){
+  const c=document.querySelector('.container');if(!c)return;
+  const t=c.scrollTop;
+  c.style.overflowY='hidden';void c.offsetHeight;c.style.overflowY='';
+  c.scrollTop=t;_scrollH=c.scrollHeight;
+}
+(function watchContentHeight(){
+  if(typeof ResizeObserver==='undefined')return;
+  let queued=false;
+  const ro=new ResizeObserver(()=>{
+    if(queued)return;queued=true;
+    requestAnimationFrame(()=>{
+      queued=false;
+      const c=document.querySelector('.container');if(!c)return;
+      const h=c.scrollHeight;
+      if(h>_scrollH+1)refreshScrollArea(); // 伸びたときだけ（縮んだときは問題にならない）
+      else _scrollH=h;
+    });
+  });
+  const start=()=>document.querySelectorAll('.tab-panel').forEach(el=>ro.observe(el));
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
+})();
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',restoreCardStates);else restoreCardStates();
 
 /* ===== タブ ===== */
 /* ===== 新着（前に一覧を見たときから増えた・変わった支払い） ===== */
