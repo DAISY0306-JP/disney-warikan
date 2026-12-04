@@ -5,9 +5,9 @@
  * - 部品（ライブラリ・アイコン・フォント）：保存しておいたものを使い、裏で新しいものに入れ替える
  * - Supabase のデータ（API）は保存しない（アプリ側で同期する）
  */
-const CACHE='waritabi-v3';
+const CACHE='waritabi-v4';
 const CORE=['./','./index.html','./vendor/qrcode.js','./apple-touch-icon-v2.png','./app-icon-512-v2.png'];
-const LIB=['https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2'];
+const LIB=['https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2'];
 
 self.addEventListener('install',e=>{
   e.waitUntil((async()=>{

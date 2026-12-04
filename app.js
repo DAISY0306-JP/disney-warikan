@@ -1551,7 +1551,9 @@ function normalizeData(input){
     if(Array.isArray(w.ins))out.wallet.ins=w.ins.slice(0,200).filter(x=>x&&typeof x==='object').map(x=>{
       const by=clampInt(x.by,0,mLen-1),amount=validateNum(x.amount);if(by===null||amount===null||amount<=0)return null;
       let id=typeof x.id==='string'&&/^[\w-]{1,40}$/.test(x.id)?x.id:'w'+Math.random().toString(36).slice(2,10);if(ids.has(id))return null;ids.add(id);
-      return{id,by,amount,currency:normCurrency(x.currency),note:sanitize(x.note||'').trim().slice(0,40),date:isDateStr(x.date)?x.date:''};
+      const currency=normCurrency(x.currency),o={id,by,amount,currency,note:sanitize(x.note||'').trim().slice(0,40),date:isDateStr(x.date)?x.date:''};
+      {const r=Number(x.rate);if(currency!=='JPY'&&isFinite(r)&&r>0&&r<100000)o.rate=r;} // 入れたときの円換算レート
+      return o;
     }).filter(Boolean);
     if(Array.isArray(w.carry))out.wallet.carry=w.carry.slice(0,50).filter(x=>x&&typeof x==='object'&&validateNum(x.amount)>0).map(x=>({name:sanitize(x.name||'').trim(),currency:normCurrency(x.currency),amount:validateNum(x.amount)}));
     if(out.wallet.ins.length||expensesUseWallet(out.expenses))out.wallet.on=true;
@@ -1900,7 +1902,7 @@ function addWalletIn(){
   const who=by==='all'?members.map((_,i)=>i).filter(i=>String(members[i]||'').trim()):[clampInt(Number(by),0,members.length-1)];
   if(!who.length||who[0]===null){showToast('⚠ メンバーを登録してください');return;}
   const each=amt/who.length,date=todayStr();
-  wallet={...wallet,on:true,ins:[...(wallet.ins||[]),...who.map(i=>({id:'w'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),by:i,amount:each,currency:cur,note,date}))]};
+  wallet={...wallet,on:true,ins:[...(wallet.ins||[]),...who.map(i=>withRate({id:'w'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),by:i,amount:each,currency:cur,note,date}))]};
   saveData();updateDisplay();renderWalletCard();
   showToast(`✅ 財布に ${fmtPlain(cur,amt)} 入れました`);
 }
@@ -1940,7 +1942,7 @@ async function importCarry(){
     const i=members.findIndex(m=>String(m||'').trim()===String(c.name||'').trim());
     const amount=validateNum(c.amount);if(!amount)return;
     if(i<0){miss.push(c.name);return;}
-    ins.push({id:'w'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),by:i,amount,currency:normCurrency(c.currency),note:tag,date:todayStr()});
+    ins.push(withRate({id:'w'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),by:i,amount,currency:normCurrency(c.currency),note:tag,date:todayStr()}));
   });
   if(!ins.length){showToast('⚠ 同じ名前のメンバーがいません');return;}
   wallet={...wallet,on:true,ins:[...(wallet.ins||[]),...ins]};
@@ -2808,7 +2810,10 @@ function personalCurrencies(){
   const set=new Set([...(expenses||[]).map(e=>normCurrency(e.currency)),...(wallet.ins||[]).map(x=>x.currency)]);
   return CURRENCIES.filter(c=>set.has(c.code));
 }
-// 全通貨を円に換算した「立て替えた」「自分の分」（支払いは記録したときのレート、財布に入れたお金は今のレート）
+// 財布に入れたお金の円換算レート（入れたときのレートで固定。古い記録は今のレート）
+const inRate=x=>{const c=normCurrency(x.currency);if(c==='JPY')return 1;const r=Number(x.rate);return r>0&&isFinite(r)?r:yenPer(c);};
+const withRate=(x)=>x.currency==='JPY'?x:{...x,rate:rateNow(x.currency)};
+// 全通貨を円に換算した「立て替えた」「自分の分」（支払いも財布に入れたお金も、記録したときのレート）
 function memberYenTotals(){
   const n=members.length,paid=Array(n).fill(0),share=Array(n).fill(0);
   (expenses||[]).forEach(e=>{
@@ -2816,7 +2821,7 @@ function memberYenTotals(){
     if(!e.wallet&&e.paidBy<n)paid[e.paidBy]+=e.amount*r;
     sharesOf(e).forEach(([i,v])=>{if(i<n)share[i]+=v*r;});
   });
-  (wallet.ins||[]).forEach(x=>{if(x.by<n)paid[x.by]+=x.amount*yenPer(normCurrency(x.currency));});
+  (wallet.ins||[]).forEach(x=>{if(x.by<n)paid[x.by]+=x.amount*inRate(x);});
   return{paid,share};
 }
 /* ===== 1人ずつの金額：誰がいくら立て替えて、いくら使ったか ===== */
