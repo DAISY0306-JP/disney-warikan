@@ -14,7 +14,7 @@ ok('functions global',await p.evaluate(()=>typeof showTab==='function'&&typeof o
 ok('css applied',await p.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue('--p').trim()!==''));
 await p.evaluate(async()=>{await navigator.serviceWorker.register('sw.js');await navigator.serviceWorker.ready;});
 await p.waitForTimeout(1500);
-const keys=await p.evaluate(async()=>{const c=await caches.open('waritabi-v3');return (await c.keys()).map(k=>new URL(k.url).pathname+new URL(k.url).search);});
+const keys=await p.evaluate(async()=>{const c=await caches.open('waritabi-v4');return (await c.keys()).map(k=>new URL(k.url).pathname+new URL(k.url).search);});
 ok('precached '+keys.join(' '),keys.some(k=>/app\.js\?v=/.test(k))&&keys.some(k=>/style\.css\?v=/.test(k))&&keys.some(k=>/dark\.css\?v=/.test(k)));
 srv.kill();await ctx.setOffline(true);
 await p.reload();await p.waitForTimeout(2500);
